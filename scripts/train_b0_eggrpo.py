@@ -118,6 +118,7 @@ def main() -> None:
     total_loss = 0.0
     updates = 0
     for group in groups:
+        task = json.load(open(group["task"]))
         rewards = torch.tensor([r["reward"] for r in group["rollouts"]], dtype=torch.float32)
         task_id = Path(group["task"]).stem
         if (Path(args.expert_cache) / task_id / "expert.json").exists():
@@ -126,13 +127,12 @@ def main() -> None:
         adv = (rewards - rewards.mean()) / (rewards.std(unbiased=False) + 1e-6)
         losses = []
         opt.zero_grad(set_to_none=True)
-        loss_sum = 0.0
+        loss_sum = torch.zeros((), device="cuda")
         for rollout, advantage in zip(group["rollouts"], adv):
             ep = Path(rollout["dir"]) / "episode.jsonl"
             if not ep.exists():
                 continue
             rows = [json.loads(l) for l in ep.read_text().splitlines() if l.strip()]
-            task = json.load(open(group["task"]))
             for r in rows:
                 tokens, old = r.get("tokens"), r.get("logprobs")
                 if not tokens or not old or len(tokens) != len(old):

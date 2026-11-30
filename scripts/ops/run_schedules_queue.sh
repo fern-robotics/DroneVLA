@@ -10,12 +10,12 @@ CSV=$DATA/runs/ablation_results.csv
 : > "$LOG"
 eval_arm(){
   local exp=$1 id=$2 adapter=$3
-  local eout=$DATA/runs/ablation_eval/$id
+  local eout=$DATA/runs/eval_${id}_244
   rm -rf "$eout"
   pkill -f "[s]erve_openvla_actions.py.*--port 8010" 2>/dev/null || true
   (cd "$REPO" && PYTHONPATH=$REPO/stubs:$ROOT/UAV-Flow/OpenVLA-UAV:. nohup $SERVE_PY scripts/serve_openvla_actions.py --vla-path "$DATA/openvla-uav" --adapter "$adapter" --unnorm-key sim --prompt-style openvla_uav --absolute-output --batch-size 1 --port 8010 >> "$LOG" 2>&1 &)
   for i in $(seq 1 120); do ss -ltn | grep -q ":8010" && break; sleep 1; done
-  (cd "$REPO" && PYTHONUNBUFFERED=1 PYTHONPATH=$REPO:$ROOT/UAV-Flow/UAV-Flow-Eval $EVAL_PY scripts/eval_uavflow_test_5090.py --test-dir $ROOT/UAV-Flow/UAV-Flow-Eval/test_jsons --out "$eout" --workers 1 --retries 2 --rollouts 1 --limit 50 --proxy http://127.0.0.1:5007/predict >> "$LOG" 2>&1)
+  (cd "$REPO" && PYTHONUNBUFFERED=1 PYTHONPATH=$REPO:$ROOT/UAV-Flow/UAV-Flow-Eval $EVAL_PY scripts/eval_uavflow_test_5090.py --test-dir $ROOT/UAV-Flow/UAV-Flow-Eval/test_jsons --out "$eout" --workers 1 --retries 2 --rollouts 1 --limit 244 --proxy http://127.0.0.1:5007/predict >> "$LOG" 2>&1)
   pkill -f "[s]erve_openvla_actions.py.*--port 8010" 2>/dev/null || true; pkill -9 -x Collection 2>/dev/null || true
   python3 - "$eout/summary.json" "$CSV" "$exp" "$id" "0.2" "2.0" "0.01" "1e-5" "$adapter" <<"PY"
 import json,sys

@@ -33,6 +33,7 @@ if [ $? -ne 0 ]; then echo OFFLINE300_GROUPS_FAIL | tee -a "$LOG"; exit 1; fi
 if [ ! -f "$DATA/runs/adapter_offline300/adapter_model.safetensors" ]; then
   (cd "$REPO" && PYTHONPATH=$ROOT/UAV-Flow/OpenVLA-UAV:. $TRAIN_PY scripts/train_b0_eggrpo.py --groups "$DATA/groups_offline_300.json" --base "$DATA/openvla-uav" --out "$DATA/runs/adapter_offline300" --max-groups 300 --save-every 300 --expert-cache "$DATA/expert_cache_300" --expert-bc-weight 0.2 --expert-bc-steps 4 --expert-reward 2.0 --beta 0.01 --lr 1e-5 --recompute-old >> "$LOG" 2>&1)
 fi
+if [ ! -f "$DATA/runs/adapter_offline300/adapter_model.safetensors" ]; then echo OFFLINE300_TRAIN_FAIL | tee -a "$LOG"; exit 1; fi
 # 3. Online groups: merge the existing 15 rounds, then collect 150 extra with r15.
 python3 - "$DATA/runs/online150" "$DATA/groups_online150.json" <<"PY"
 import json,glob,sys
@@ -57,15 +58,16 @@ if [ $? -ne 0 ]; then echo ONLINE300_GROUPS_FAIL | tee -a "$LOG"; exit 1; fi
 if [ ! -f "$DATA/runs/adapter_online300/adapter_model.safetensors" ]; then
   (cd "$REPO" && PYTHONPATH=$ROOT/UAV-Flow/OpenVLA-UAV:. $TRAIN_PY scripts/train_b0_eggrpo.py --groups "$DATA/groups_online_300.json" --base "$DATA/openvla-uav" --init-adapter "$DATA/runs/online150_adapter_r15" --out "$DATA/runs/adapter_online300" --max-groups 300 --save-every 300 --expert-cache "$DATA/expert_cache_300" --expert-bc-weight 0.2 --expert-bc-steps 4 --expert-reward 2.0 --beta 0.01 --lr 1e-5 --recompute-old >> "$LOG" 2>&1)
 fi
+if [ ! -f "$DATA/runs/adapter_online300/adapter_model.safetensors" ]; then echo ONLINE300_TRAIN_FAIL | tee -a "$LOG"; exit 1; fi
 
 eval_adapter(){
   local exp=$1 id=$2 adapter=$3 bc=$4 anchor=$5 beta=$6 lr=$7
-  local eout=$DATA/runs/ablation_eval/$id
+  local eout=$DATA/runs/eval_${id}_244
   rm -rf "$eout"
   pkill -f "[s]erve_openvla_actions.py.*--port 8010" 2>/dev/null || true
   (cd "$REPO" && PYTHONPATH=$REPO/stubs:$ROOT/UAV-Flow/OpenVLA-UAV:. nohup $SERVE_PY scripts/serve_openvla_actions.py --vla-path "$DATA/openvla-uav" --adapter "$adapter" --unnorm-key sim --prompt-style openvla_uav --absolute-output --batch-size 1 --port 8010 >> "$LOG" 2>&1 &)
   for i in $(seq 1 120); do ss -ltn | grep -q ":8010" && break; sleep 1; done
-  (cd "$REPO" && PYTHONUNBUFFERED=1 PYTHONPATH=$REPO:$ROOT/UAV-Flow/UAV-Flow-Eval $EVAL_PY scripts/eval_uavflow_test_5090.py --test-dir $ROOT/UAV-Flow/UAV-Flow-Eval/test_jsons --out "$eout" --workers 1 --retries 2 --rollouts 1 --limit 50 --proxy http://127.0.0.1:5007/predict >> "$LOG" 2>&1)
+  (cd "$REPO" && PYTHONUNBUFFERED=1 PYTHONPATH=$REPO:$ROOT/UAV-Flow/UAV-Flow-Eval $EVAL_PY scripts/eval_uavflow_test_5090.py --test-dir $ROOT/UAV-Flow/UAV-Flow-Eval/test_jsons --out "$eout" --workers 1 --retries 2 --rollouts 1 --limit 244 --proxy http://127.0.0.1:5007/predict >> "$LOG" 2>&1)
   pkill -f "[s]erve_openvla_actions.py.*--port 8010" 2>/dev/null || true; pkill -9 -x Collection 2>/dev/null || true
   python3 - "$eout/summary.json" "$CSV" "$exp" "$id" "$bc" "$anchor" "$beta" "$lr" "$adapter" <<"PY2"
 import json,sys
