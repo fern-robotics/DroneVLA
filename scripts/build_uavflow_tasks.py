@@ -9,11 +9,11 @@ import pyarrow.parquet as pq
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="/workspace/uavflow_sim_full")
-    ap.add_argument("--out", default="/workspace/uavflow_train_tasks")
+    ap.add_argument("--out", default="/mnt/data/skripsi-ryan-adidaru/uavflow_train_tasks")
     ap.add_argument("--limit", type=int, default=0)
     args = ap.parse_args()
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
-    test = {Path(p).stem for p in glob.glob("/workspace/UAV-Flow/UAV-Flow-Eval/test_jsons/*.json")}
+    test = {Path(p).stem for p in glob.glob("/home/digilab/ws/skripsi-ryan-adidaru/UAV-Flow/UAV-Flow-Eval/test_jsons/*.json")}
     done = set()
     count = 0
     for shard in sorted(glob.glob(str(Path(args.data) / "*.parquet"))):
